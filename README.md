@@ -1,0 +1,88 @@
+# quick-quotes-quill
+
+> [!NOTE]
+> このREADMEは方針段階の仮版です。各フェーズで詳細が決まり次第、正しい内容に修正します。
+
+M5Stack CoreS3 Lite で動く会議用の単体録音デバイスです。本体だけで録音して microSD に保存し、録音後は WiFi でクラウドへ自動アップロードします。文字起こしと議事録の作成は、ローカルPCに常駐する AI Agent が skills を使って行います。
+
+ファームウェアは PicoRuby（R2P2-ESP32）で書きます。
+
+## 全体像
+
+```
+[CoreS3 Lite / PicoRuby]  録音 → microSD → WiFi で HTTPS PUT（チャンク分割）
+        │
+        ▼
+[api/]                    受信 → クラウドストレージ（Dropbox / Google Drive）に保存
+        │
+        ▼
+[ローカルPCの AI Agent]   定期的に取得 → skills で文字起こし → 議事録 Markdown
+```
+
+- デバイスは「録る・保存する・送る」に専念します
+- API の責務は、受け取った録音をクラウドストレージに置くまでです
+- 会議の録音は、参加者の合意を取ってから行う運用です
+
+## ハードウェア
+
+- M5Stack CoreS3 Lite（ESP32-S3、Flash 16MB / PSRAM 8MB）
+  - ES7210 + デュアルマイク、AW88298 スピーカー（操作音用）
+  - microSD スロット（LCD と SPI バスを共有）
+  - 2.0インチ静電容量タッチ画面（320×240）、RTC（BM8563）、バッテリー 200mAh
+- microSD 16GB（FAT32）
+
+ハードウェアの改造やはんだ付けはしません。
+
+## 構成
+
+### ファームウェア（`firmware/`）
+
+ESP-IDF v5.5 + R2P2-ESP32（PicoRuby）+ M5Unified の3層で構成します。基本方針は「秒単位の判断は Ruby、ミリ秒単位の処理は C/C++」です。
+
+| 層 | 担当 |
+|---|---|
+| Ruby アプリ | 状態遷移、3画面の UI、MARK、メタデータ JSON、転送キュー、設定、WiFi 接続・NTP |
+| 自作 mrbgem（C/C++） | `picoruby-m5`（Display / Touch / Power / Rtc / Speaker）<br>`picoruby-recorder`（録音タスク → PSRAM リングバッファ → SD 書込タスク）<br>`picoruby-uploader`（SD から読みながらチャンク分割で HTTPS PUT） |
+| 基盤 | M5Unified / M5GFX、ESP-IDF（FreeRTOS、FATFS、esp_http_client、mbedtls） |
+
+### API（`api/`）
+
+デバイスからチャンク単位で受け取った録音を、クラウドストレージのチャンク追記 API にそのまま流します。言語は Go を想定しています（未確定）。
+
+### skills（`skills/`）
+
+AI Agent にコピーして渡す skills のテンプレートです。文字起こし（faster-whisper 想定、MARK を章区切りに反映）と、議事録の作成（要約・決定事項・ToDo・MARK 箇所の抜粋）を担います。
+
+## 録音データの形式
+
+- `REC_YYYYMMDD_HHMMSS.wav`: 16kHz / 16bit / モノラルの WAV（約115MB/時間）
+- `REC_YYYYMMDD_HHMMSS.json`: 開始日時、MARK 時刻の列、モード
+
+詳細なスキーマとアップロード仕様は `docs/protocol.md` に定義します（未作成）。
+
+## ディレクトリ構成（予定）
+
+```
+firmware/   R2P2-ESP32、自作 mrbgem、Ruby アプリ
+api/        録音を受け取りクラウドストレージへ流す API
+skills/     AI Agent 用 skills のテンプレート
+tools/      音質解析など検証用スクリプト
+docs/       protocol.md、journal/（開発ログ）
+```
+
+## 開発フェーズ
+
+| フェーズ | 内容 |
+|---|---|
+| Phase 0 | 録音の基礎検証（録音・音質・microSD・バッテリーでの連続録音時間の実測） |
+| Phase 1 | タッチ UI（3画面）・状態遷移・MARK・メタデータ。単体の録音デバイスとして完成 |
+| Phase 2 | WiFi 自動アップロード + API + 議事録化 skills まで一気通貫 |
+| Phase 3（任意） | BLE HID、USB MSC 転送、Opus 化、省電力の詰め |
+
+## 開発手順
+
+未整備です。Phase 0 で手順を確立してから記載します。
+
+## 開発ログ
+
+試行錯誤の記録と実測値は `docs/journal/` に残します。
