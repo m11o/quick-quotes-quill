@@ -22,6 +22,6 @@ description = "ESP-IDF を EIM で ~/.espressif に導入する"
 # EIM は実行した設定をファイルに書き出す。既定ではカレントディレクトリに書かれ、
 # リポジトリの eim_config.toml を絶対パス入りで上書きしてしまうため、保存先を ~/.espressif に向ける
 run = [
-  "brew bundle --file={{config_root}}/Brewfile",
-  "eim install -c {{config_root}}/eim_config.toml --config-file-save-path $HOME/.espressif/eim_config.toml --do-not-track true",
+  'brew bundle --file="{{config_root}}/Brewfile"',
+  'eim install -c "{{config_root}}/eim_config.toml" --config-file-save-path "$HOME/.espressif/eim_config.toml" --do-not-track true',
 ]
