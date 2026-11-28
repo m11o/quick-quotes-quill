@@ -146,7 +146,7 @@ mise run fw:run
 
 - シリアルポートは自動で検出します。複数つながっているときは `PORT=/dev/cu.usbmodemXXXX mise run fw:run` で指定します
 - 2回目以降の書き込みは、アプリ以外が前回と同じならアプリだけを書き込みます。storage（`/home` など）も初期化したいときは `FULL_FLASH=1` を付けます
-- CoreS3 向けの sdkconfig は `SDKCONFIG_DEFAULTS` で組み合わせています（`scripts/firmware-env.sh`）。fragment を変えると、次のビルドで自動的にセットアップからやり直します
+- CoreS3 向けの sdkconfig は `SDKCONFIG_DEFAULTS` で組み合わせています（`scripts/firmware-env.sh`）。fragment を変えると、次のビルドで自動的にセットアップからやり直します。セットアップをやり直した後の最初の書き込みは全領域になり、storage（`/home` など）も初期化されるので、Ruby アプリは転送し直してください
 
 設定の内容と判断理由は [docs/journal/2026-11-28-cores3-build.md](docs/journal/2026-11-28-cores3-build.md) にまとめています。
 

@@ -85,6 +85,8 @@ ESP-IDF は既存の `sdkconfig` の値を優先するので、`SDKCONFIG_DEFAUL
 
 なお `rake deep_clean` は `idf.py fullclean` で build/ を消すだけで、sdkconfig は消さない。
 
+build/ と一緒に `rake flash` の書き込み記録（`build/flashed_images.json`）も消えるので、セットアップをやり直した後の最初の `rake flash` は全領域の書き込みになり、storage の `/home` などは初期化される。記録を残しても、bootloader はビルド時刻を埋め込む（起動ログの `boot: compile time ...`）ので作り直すとダイジェストが変わり、アプリだけの書き込みにはならない。1コマンドで進められるよう確認は挟まず、`fw_setup` の最後に警告を出すだけにした。今の storage にはリポジトリから転送し直せる Ruby アプリしか置かないので、それで足りると判断した。
+
 ### Ruby を mise で管理するようにした
 
 DEV-144 では asdf の Ruby 4.0.1 でビルドしていたが、`firmware/.ruby-version` は 4.0.6。再現性のため `mise.toml` に `ruby = "4.0.6"` を足した。mise は ruby-build でソースからビルドするので、初回の `mise install` に3分ほどかかる。

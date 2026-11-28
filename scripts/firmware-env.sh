@@ -46,6 +46,7 @@ fw_setup() {
   rm -f "$SETUP_STAMP"
   rake setup_esp32s3 || return
   echo "$SDKCONFIG_DEFAULTS" > "$SETUP_STAMP"
+  echo "セットアップで build/ を作り直したため、次の書き込みはアプリ以外も含む全領域になり、storage の /home などは初期化されます"
 }
 
 # sdkconfig は既存の値が優先され、SDKCONFIG_DEFAULTS や fragment を変えても反映されない。
