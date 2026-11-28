@@ -81,7 +81,48 @@ docs/       protocol.md、journal/（開発ログ）
 
 ## 開発手順
 
-未整備です。Phase 0 で手順を確立してから記載します。
+macOS（Apple Silicon）で確認した手順です。macOS の Docker は USB シリアルをコンテナに渡せないため、ESP-IDF はネイティブで導入します。
+
+### 必要なもの
+
+- [mise](https://mise.jdx.dev/)
+- Homebrew
+- Xcode Command Line Tools（`xcode-select --install`）
+
+### ESP-IDF の導入
+
+ホスト側のツール（Python、cmake、ccache、EIM）は `mise.toml` で、mise で入らない dfu-util は `Brewfile` で管理しています。ESP-IDF v5.5.4 は ESP-IDF Installation Manager（EIM）が `~/.espressif` に入れます。設定は `eim_config.toml` にあります。
+
+```bash
+mise trust && mise install
+mise run idf:install
+```
+
+初回は15分ほどかかります。ESP-IDF を使うシェルで、毎回次を読み込みます。
+
+```bash
+source ~/.espressif/tools/activate_idf_v5.5.4.sh
+idf.py --version   # ESP-IDF v5.5.4
+```
+
+### CoreS3 との接続
+
+USB-C で接続すると `/dev/cu.usbmodemXXXX` が現れます。ESP32-S3 内蔵の USB-Serial/JTAG なので、ドライバは不要です。現れない場合は、データ通信に対応したケーブルか確認してください。
+
+### 動作確認（hello_world）
+
+```bash
+mkdir -p ~/esp
+cp -R $IDF_PATH/examples/get-started/hello_world ~/esp/hello_world
+cd ~/esp/hello_world
+idf.py set-target esp32s3
+idf.py build
+idf.py -p /dev/cu.usbmodemXXXX flash monitor
+```
+
+シリアルに `Hello world!` とチップ情報が出れば成功です。モニタは `Ctrl-]` で終了します。hello_world は LCD には何も表示しません。
+
+導入時の詰まりどころは [docs/journal/2026-11-28-esp-idf-setup.md](docs/journal/2026-11-28-esp-idf-setup.md) にまとめています。
 
 ## 開発ログ
 
