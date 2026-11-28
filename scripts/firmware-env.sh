@@ -10,16 +10,22 @@ if [ ! -f "$IDF_ACTIVATE" ]; then
   exit 1
 fi
 
-# ESP-IDF を有効化すると esp-clang が clang として使われ、gem のネイティブ拡張がビルドできなくなるため、先に入れておく
-(cd "$FIRMWARE_DIR/components/picoruby-esp32/picoruby" && { bundle check >/dev/null || bundle install; }) || exit 1
+# esp-clang を PATH から外した値を返す
+strip_esp_clang() {
+  echo "$PATH" | tr ':' '\n' | grep -v esp-clang | paste -sd: -
+}
+
+# ESP-IDF を有効化すると esp-clang が clang として使われ、gem のネイティブ拡張がビルドできなくなるため、先に入れておく。
+# 呼び出し元のシェルで ESP-IDF を有効化済みでも esp-clang が使われないよう、PATH から外して実行する
+(PATH="$(strip_esp_clang)"; cd "$FIRMWARE_DIR/components/picoruby-esp32/picoruby" && { bundle check >/dev/null || bundle install; }) || exit 1
 
 # shellcheck disable=SC1090
 . "$IDF_ACTIVATE" >/dev/null || exit 1
 
 set -eo pipefail
 
-# ホスト向けの mrbc が esp-clang でビルドされないよう、esp-clang を PATH から外す
-PATH="$IDF_PATH/tools:$(echo "$PATH" | tr ':' '\n' | grep -v esp-clang | paste -sd: -)"
+# ホスト向けの mrbc が esp-clang でビルドされないよう、esp-clang を PATH から外す（有効化で再び入るため）
+PATH="$IDF_PATH/tools:$(strip_esp_clang)"
 export PATH
 
 # ホスト向けの mrbc がリンクする ssl / crypto
