@@ -1,0 +1,5 @@
+# ESP-IDF Installation Manager (EIM) の設定
+# PC ごとに変わるパスは書かず、既定値 (~/.espressif) に任せる
+idf_versions = ["v5.5.4"]
+target = ["esp32s3"]
+non_interactive = true

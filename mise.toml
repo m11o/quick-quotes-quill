@@ -1,0 +1,27 @@
+[tools]
+# ESP-IDF の Python 製ツール (idf.py, esptool など) の仮想環境をこの Python で作る。
+# 仮想環境がこの Python のパスを直接参照するため、パッチバージョンまで固定する
+python = "3.12.16"
+# EIM の前提条件チェックで PATH 上の cmake が必要。
+# ビルドには EIM が入れる cmake が使われるので、それと同じバージョンに揃える
+cmake = "3.30.2"
+ccache = "4.14"
+
+# ESP-IDF Installation Manager (EIM) の CLI
+[tools."github:espressif/idf-im-ui"]
+version = "0.23.0"
+
+[tools."github:espressif/idf-im-ui".platforms]
+macos-arm64 = { asset_pattern = "eim-cli-macos-aarch64.zip" }
+macos-x64 = { asset_pattern = "eim-cli-macos-x64.zip" }
+linux-x64 = { asset_pattern = "eim-cli-linux-x64.zip" }
+linux-arm64 = { asset_pattern = "eim-cli-linux-aarch64.zip" }
+
+[tasks."idf:install"]
+description = "ESP-IDF を EIM で ~/.espressif に導入する"
+# EIM は実行した設定をファイルに書き出す。既定ではカレントディレクトリに書かれ、
+# リポジトリの eim_config.toml を絶対パス入りで上書きしてしまうため、保存先を ~/.espressif に向ける
+run = [
+  'brew bundle --file="{{config_root}}/Brewfile"',
+  'eim install -c "{{config_root}}/eim_config.toml" --config-file-save-path "$HOME/.espressif/eim_config.toml" --do-not-track true',
+]
