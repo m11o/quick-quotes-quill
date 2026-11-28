@@ -67,6 +67,7 @@ firmware/   R2P2-ESP32、自作 mrbgem、Ruby アプリ
 api/        録音を受け取りクラウドストレージへ流す API
 skills/     AI Agent 用 skills のテンプレート
 tools/      音質解析など検証用スクリプト
+scripts/    ビルドなど開発作業用のスクリプト
 docs/       protocol.md、journal/（開発ログ）
 ```
 
@@ -123,6 +124,31 @@ idf.py -p /dev/cu.usbmodemXXXX flash monitor
 シリアルに `Hello world!` とチップ情報が出れば成功です。モニタは `Ctrl-]` で終了します。hello_world は LCD には何も表示しません。
 
 導入時の詰まりどころは [docs/journal/2026-11-28-esp-idf-setup.md](docs/journal/2026-11-28-esp-idf-setup.md) にまとめています。
+
+### ファームウェアのビルドと書き込み
+
+`firmware/`（R2P2-ESP32）を CoreS3 向けにビルドして書き込みます。ESP-IDF の有効化などの環境の準備はタスクの中で行うので、activate スクリプトを読み込む必要はありません。
+
+```bash
+git submodule update --init --recursive   # 初回のみ
+mise run fw:run
+```
+
+`fw:run` はビルド、書き込み、シリアルモニタを順に実行します。モニタは `Ctrl-]` で終了します。初回はセットアップ（ホスト側の mruby のビルドと `idf.py set-target esp32s3`）も行うため、数分かかります。
+
+| タスク | 内容 |
+|---|---|
+| `mise run fw:run` | ビルド → 書き込み → シリアルモニタ |
+| `mise run fw:build` | ビルドだけ行う |
+| `mise run fw:flash` | ビルド済みのファームウェアを書き込む |
+| `mise run fw:monitor` | シリアルモニタを開く |
+| `mise run fw:setup` | セットアップからやり直す（sdkconfig も作り直す） |
+
+- シリアルポートは自動で検出します。複数つながっているときは `PORT=/dev/cu.usbmodemXXXX mise run fw:run` で指定します
+- 2回目以降の書き込みは、アプリ以外が前回と同じならアプリだけを書き込みます。storage（`/home` など）も初期化したいときは `FULL_FLASH=1` を付けます
+- CoreS3 向けの sdkconfig は `SDKCONFIG_DEFAULTS` で組み合わせています（`scripts/firmware-env.sh`）。fragment を変えると、次のビルドで自動的にセットアップからやり直します。セットアップをやり直した後の最初の書き込みは全領域になり、storage（`/home` など）も初期化されるので、Ruby アプリは転送し直してください
+
+設定の内容と判断理由は [docs/journal/2026-11-28-cores3-build.md](docs/journal/2026-11-28-cores3-build.md) にまとめています。
 
 ## 開発ログ
 
