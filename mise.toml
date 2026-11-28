@@ -6,6 +6,8 @@ python = "3.12.16"
 # ビルドには EIM が入れる cmake が使われるので、それと同じバージョンに揃える
 cmake = "3.30.2"
 ccache = "4.14"
+# R2P2-ESP32 の rake タスクを動かす。firmware/.ruby-version に揃える
+ruby = "4.0.6"
 
 # ESP-IDF Installation Manager (EIM) の CLI
 [tools."github:espressif/idf-im-ui"]
@@ -25,3 +27,33 @@ run = [
   'brew bundle --file="{{config_root}}/Brewfile"',
   'eim install -c "{{config_root}}/eim_config.toml" --config-file-save-path "$HOME/.espressif/eim_config.toml" --do-not-track true',
 ]
+
+# CoreS3 向けのファームウェアのタスク。環境の準備は scripts/firmware-env.sh にまとめている
+[tasks."fw:setup"]
+description = "CoreS3 向けにファームウェアのビルド環境を作り直す（sdkconfig も作り直す）"
+shell = "bash -c"
+run = '. "{{config_root}}/scripts/firmware-env.sh" && fw_setup'
+
+[tasks."fw:build"]
+description = "CoreS3 向けにファームウェアをビルドする（必要ならセットアップも行う）"
+shell = "bash -c"
+run = '. "{{config_root}}/scripts/firmware-env.sh" && ensure_setup && rake picoruby:build'
+
+[tasks."fw:flash"]
+description = "ビルド済みのファームウェアを書き込む（PORT でポート指定、FULL_FLASH=1 で全領域）"
+shell = "bash -c"
+# シリアルポートが複数あると、どれを使うか聞かれる
+raw = true
+run = '. "{{config_root}}/scripts/firmware-env.sh" && rake flash'
+
+[tasks."fw:monitor"]
+description = "シリアルモニタを開く（Ctrl-] で終了）"
+shell = "bash -c"
+raw = true
+run = '. "{{config_root}}/scripts/firmware-env.sh" && rake monitor'
+
+[tasks."fw:run"]
+description = "ビルド・書き込み・シリアルモニタをまとめて実行する"
+shell = "bash -c"
+raw = true
+run = '. "{{config_root}}/scripts/firmware-env.sh" && ensure_setup && rake picoruby:build flash monitor'
