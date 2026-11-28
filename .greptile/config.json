@@ -1,0 +1,4 @@
+{
+  "ignoreKeywords": "upstream-sync",
+  "ignorePatterns": "firmware/.github/**\nfirmware/docker/**\nfirmware/lib/**\nfirmware/mcp/**\nfirmware/scripts/**\nfirmware/test/**\nfirmware/components/picoruby-esp32/mrblib/**\nfirmware/components/picoruby-esp32/picoruby\nfirmware/README.md\nfirmware/LICENSE\nfirmware/sdkconfig.ci"
+}
