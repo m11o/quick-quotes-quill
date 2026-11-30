@@ -57,3 +57,16 @@ description = "ビルド・書き込み・シリアルモニタをまとめて�
 shell = "bash -c"
 raw = true
 run = '. "{{config_root}}/scripts/firmware-env.sh" && ensure_setup && rake picoruby:build flash monitor'
+
+[tasks."fw:put"]
+description = "ファイルをデバイスに転送する（REMOTE の既定は /home/<ファイル名>、PORT でポート指定）"
+shell = "bash -c"
+# シリアルポートが複数あると、どれを使うか聞かれる
+raw = true
+# LOCAL を実行したディレクトリからの相対パスで受け取る（firmware-env.sh は firmware/ に移動するので、先に絶対パスにする）
+dir = "{{cwd}}"
+usage = '''
+arg "<local>" help="転送するファイル"
+arg "[remote]" help="デバイス上の転送先（既定は /home/<ファイル名>）"
+'''
+run = 'local_path="$(realpath "$usage_local")" && . "{{config_root}}/scripts/firmware-env.sh" && fw_put "$local_path" "$usage_remote"'

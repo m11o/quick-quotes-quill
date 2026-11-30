@@ -66,3 +66,18 @@ ensure_setup() {
     fi
   done
 }
+
+# fw:put から呼ぶ。ファイルをデバイスに転送する（転送先の既定は /home/<ファイル名>）。
+# upstream の picomodem:put はポートの既定が /dev/ttyACM0 で macOS では使えないため、rake flash と同じ方法でポートを決めて渡す
+fw_put() {
+  local local_path="$1" remote="${2:-/home/$(basename "$1")}" port
+  # rake の引数（task[a,b]）として渡すので、カンマは区切りに、バックスラッシュはエスケープとして解釈されてしまう
+  case "$local_path$remote" in
+    *,* | *\\*)
+      echo "パスにカンマとバックスラッシュは使えません: $local_path -> $remote" >&2
+      return 1
+      ;;
+  esac
+  port="$(ruby -r ./lib/esp_flash -e 'begin; puts EspFlash::SerialPort.resolve(ENV["PORT"]); rescue EspFlash::Error => e; abort e.message; end')" || return
+  PORT="$port" rake "picomodem:put[$local_path,$remote]"
+}

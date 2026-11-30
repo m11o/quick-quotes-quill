@@ -150,6 +150,35 @@ mise run fw:run
 
 設定の内容と判断理由は [docs/journal/2026-11-28-cores3-build.md](docs/journal/2026-11-28-cores3-build.md) にまとめています。
 
+### Ruby アプリの転送と実行
+
+Ruby アプリは `firmware/app/` に置き、シリアル経由でデバイスの `/home` に転送します。転送の前に、`mise run fw:build` を一度実行しておいてください（転送に使うホスト側の `picoruby` がビルドされます）。`Host picoruby not found. Run rake setup_<target> first` と出たときも、`mise run fw:build` を実行します。
+
+```bash
+mise run fw:put firmware/app/hello.rb             # /home/hello.rb に転送する
+mise run fw:put firmware/app/hello.rb /home/a.rb  # 転送先を指定する
+```
+
+- デバイスのシェルがプロンプト（`$>`）で待っている状態で実行します。`irb` やアプリの実行中は転送できず、`no ACK from the shell` で失敗します
+- `mise run fw:monitor` を開いたままでも、同じエラーで失敗します。モニタを `Ctrl-]` で閉じてから実行します
+- シリアルポートは `fw:flash` と同じく自動で検出します。`PORT` で指定もできます
+- `/home` のファイルは、アプリだけの書き込みなら残ります。全領域の書き込み（`FULL_FLASH=1` や、セットアップをやり直した後の最初の書き込み）をすると消えるので、転送し直してください
+
+転送したら、`mise run fw:monitor` でシェルに入って実行します。
+
+```text
+$> ./hello.rb
+Hello from quick-quotes-quill!
+count: 1
+count: 2
+count: 3
+$>
+```
+
+`/home/app.rb` は、起動時に自動で読み込まれます（`/etc/init.d/r2p2`）。
+
+転送方法を調べた内容は [docs/journal/2026-11-29-ruby-file-transfer.md](docs/journal/2026-11-29-ruby-file-transfer.md) にまとめています。
+
 ## 開発ログ
 
 試行錯誤の記録と実測値は `docs/journal/` に残します。
