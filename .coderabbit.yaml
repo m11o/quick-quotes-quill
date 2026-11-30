@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+reviews:
+  auto_review:
+    ignore_title_keywords:
+      - upstream-sync
+  path_filters:
+    - "!firmware/.github/**"
+    - "!firmware/docker/**"
+    - "!firmware/lib/**"
+    - "!firmware/mcp/**"
+    - "!firmware/scripts/**"
+    - "!firmware/test/**"
+    - "!firmware/components/picoruby-esp32/mrblib/**"
+    - "!firmware/components/picoruby-esp32/picoruby"
+    - "!firmware/components/picoruby-esp32/picoruby/**"
+    - "!firmware/README.md"
+    - "!firmware/LICENSE"
+    - "!firmware/sdkconfig.ci"
