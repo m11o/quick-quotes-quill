@@ -1,0 +1,4 @@
+dependencies:
+  # M5Unified 0.3.1 は m5gfx を ">=0.3.1" で要求する。dependencies.lock は upstream の .gitignore 対象なので、M5GFX も明示的に固定する
+  m5stack/m5unified: "==0.3.1"
+  m5stack/m5gfx: "==0.3.1"
