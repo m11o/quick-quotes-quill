@@ -248,7 +248,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         analyze(args.wav)
-    except (OSError, ValueError, struct.error) as exc:
+    except (OSError, ValueError, struct.error, wave.Error, EOFError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     return 0
