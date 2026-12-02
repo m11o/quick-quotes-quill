@@ -179,6 +179,18 @@ $>
 
 転送方法を調べた内容は [docs/journal/2026-11-29-ruby-file-transfer.md](docs/journal/2026-11-29-ruby-file-transfer.md) にまとめています。
 
+### 音質解析（ステレオ WAV）
+
+デュアルマイクの L / R / ミックスを数値で比べるときは、`tools/analyze_wav.py` を使います（追加依存なし）。
+
+```bash
+python3 tools/analyze_wav.py path/to/stereo.wav
+mise run tools:analyze-wav -- path/to/stereo.wav
+python3 tools/analyze_wav.py --self-test
+```
+
+定義と選定理由は [docs/journal/2026-12-02-wav-analyze.md](docs/journal/2026-12-02-wav-analyze.md) にあります。
+
 ## 開発ログ
 
 試行錯誤の記録と実測値は `docs/journal/` に残します。
