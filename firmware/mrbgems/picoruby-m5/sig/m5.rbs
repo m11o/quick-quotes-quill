@@ -7,7 +7,7 @@ module M5
     def self.set_text_color: (Integer fg, ?Integer bg) -> nil
     def self.set_text_size: (Integer size) -> nil
     def self.set_cursor: (Integer x, Integer y) -> nil
-    def self.print: (_ToS text) -> nil
+    def self.print: (String text) -> nil
     def self.println: (_ToS text) -> nil
   end
 end
