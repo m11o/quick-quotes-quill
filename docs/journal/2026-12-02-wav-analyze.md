@@ -26,7 +26,7 @@ python3 tools/analyze_wav.py --self-test
 | RMS | 全サンプルの二乗平均平方根（振幅、フルスケールは 32767） |
 | rms_dBFS | `20 * log10(RMS / 32767)` |
 | noise（ノイズフロア） | 20 ms ごとのフレーム RMS を並べ、低い方から 10 パーセンタイル |
-| clip_rate | `|sample| >= 32767` の割合 |
+| clip_rate | `\|sample\| >= 32767` の割合 |
 | mix | 各サンプルの `(L + R) / 2`（浮動小数で計算） |
 
 モノラル化の方針決め（DEV-164）では、この出力と聴感を突き合わせる。
