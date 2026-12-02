@@ -70,3 +70,7 @@ arg "<local>" help="転送するファイル"
 arg "[remote]" help="デバイス上の転送先（既定は /home/<ファイル名>）"
 '''
 run = 'local_path="$(realpath "$usage_local")" && . "{{config_root}}/scripts/firmware-env.sh" && fw_put "$local_path" "$usage_remote"'
+
+[tasks."tools:analyze-wav"]
+description = "ステレオ WAV の L / R / ミックスの RMS・ノイズフロア・クリップ率を出す（DEV-163）"
+run = "python3 {{config_root}}/tools/analyze_wav.py"
