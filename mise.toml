@@ -73,4 +73,4 @@ run = 'local_path="$(realpath "$usage_local")" && . "{{config_root}}/scripts/fir
 
 [tasks."tools:analyze-wav"]
 description = "ステレオ WAV の L / R / ミックスの RMS・ノイズフロア・クリップ率を出す（DEV-163）"
-run = "python3 {{config_root}}/tools/analyze_wav.py"
+run = 'python3 "{{config_root}}/tools/analyze_wav.py"'
