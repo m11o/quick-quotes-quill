@@ -1,0 +1,13 @@
+module M5
+  module Display
+    def self.ready?: () -> bool
+    def self.width: () -> Integer
+    def self.height: () -> Integer
+    def self.clear: (?Integer color) -> nil
+    def self.set_text_color: (Integer fg, ?Integer bg) -> nil
+    def self.set_text_size: (Integer size) -> nil
+    def self.set_cursor: (Integer x, Integer y) -> nil
+    def self.print: (String text) -> nil
+    def self.println: (_ToS text) -> nil
+  end
+end
