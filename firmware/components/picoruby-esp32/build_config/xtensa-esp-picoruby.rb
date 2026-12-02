@@ -75,4 +75,7 @@ MRuby::CrossBuild.new('esp32-picoruby') do |conf|
   conf.gem core: 'picoruby-net-mqtt'
   conf.gem core: 'picoruby-net-ntp'
   conf.gem core: 'picoruby-adafruit_sk6812'
+
+  # board (M5Stack CoreS3)
+  conf.gem gemdir: File.expand_path('../../../mrbgems/picoruby-m5', __dir__)
 end

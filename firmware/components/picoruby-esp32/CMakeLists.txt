@@ -120,6 +120,7 @@ idf_component_register(
     nvs_flash
     esp_psram
     esp_driver_usb_serial_jtag
+    m5_board
 )
 
 add_definitions(
