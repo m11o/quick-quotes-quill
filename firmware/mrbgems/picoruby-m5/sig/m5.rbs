@@ -1,4 +1,6 @@
 module M5
+  def self.update: () -> nil
+
   module Display
     def self.ready?: () -> bool
     def self.width: () -> Integer
@@ -9,5 +11,14 @@ module M5
     def self.set_cursor: (Integer x, Integer y) -> nil
     def self.print: (String text) -> nil
     def self.println: (_ToS text) -> nil
+  end
+
+  module Touch
+    def self.ready?: () -> bool
+    def self.pressed?: () -> bool
+    def self.was_pressed?: () -> bool
+    def self.was_released?: () -> bool
+    def self.x: () -> Integer
+    def self.y: () -> Integer
   end
 end

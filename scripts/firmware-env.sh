@@ -35,6 +35,9 @@ export LIBRARY_PATH="$OPENSSL_PREFIX/lib" CPATH="$OPENSSL_PREFIX/include"
 # CoreS3: USB-Serial/JTAG をコンソールにし、Quad PSRAM と Flash 16MB を使う
 export SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfigs/usb_console;sdkconfigs/spiram_quad;sdkconfigs/cores3"
 
+# picoruby_task のスタック。8KB だと M5.update + Display の Ruby ループで溢れる (DEV-149)
+export PICORB_TASK_STACK_SIZE=16384
+
 cd "$FIRMWARE_DIR"
 
 # どの SDKCONFIG_DEFAULTS でセットアップしたかを残すファイル（build/ ごと消えればセットアップからやり直す）

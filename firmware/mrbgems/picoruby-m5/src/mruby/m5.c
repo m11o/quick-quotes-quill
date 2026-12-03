@@ -4,6 +4,15 @@
 #include "m5.h"
 
 static mrb_value
+mrb_m5_update(mrb_state *mrb, mrb_value self)
+{
+  (void)mrb;
+  (void)self;
+  m5_board_update();
+  return mrb_nil_value();
+}
+
+static mrb_value
 mrb_display_ready_p(mrb_state *mrb, mrb_value self)
 {
   (void)mrb;
@@ -76,12 +85,59 @@ mrb_display_print(mrb_state *mrb, mrb_value self)
   return mrb_nil_value();
 }
 
+static mrb_value
+mrb_touch_ready_p(mrb_state *mrb, mrb_value self)
+{
+  (void)mrb;
+  (void)self;
+  return mrb_bool_value(m5_board_touch_ready());
+}
+
+static mrb_value
+mrb_touch_pressed_p(mrb_state *mrb, mrb_value self)
+{
+  (void)mrb;
+  (void)self;
+  return mrb_bool_value(m5_board_touch_pressed());
+}
+
+static mrb_value
+mrb_touch_was_pressed_p(mrb_state *mrb, mrb_value self)
+{
+  (void)mrb;
+  (void)self;
+  return mrb_bool_value(m5_board_touch_was_pressed());
+}
+
+static mrb_value
+mrb_touch_was_released_p(mrb_state *mrb, mrb_value self)
+{
+  (void)mrb;
+  (void)self;
+  return mrb_bool_value(m5_board_touch_was_released());
+}
+
+static mrb_value
+mrb_touch_x(mrb_state *mrb, mrb_value self)
+{
+  (void)self;
+  return mrb_int_value(mrb, m5_board_touch_x());
+}
+
+static mrb_value
+mrb_touch_y(mrb_state *mrb, mrb_value self)
+{
+  (void)self;
+  return mrb_int_value(mrb, m5_board_touch_y());
+}
+
 void
 mrb_picoruby_m5_gem_init(mrb_state *mrb)
 {
   struct RClass *module_M5 = mrb_define_module_id(mrb, MRB_SYM(M5));
-  struct RClass *module_Display = mrb_define_module_under_id(mrb, module_M5, MRB_SYM(Display));
+  mrb_define_module_function_id(mrb, module_M5, MRB_SYM(update), mrb_m5_update, MRB_ARGS_NONE());
 
+  struct RClass *module_Display = mrb_define_module_under_id(mrb, module_M5, MRB_SYM(Display));
   mrb_define_module_function_id(mrb, module_Display, MRB_SYM_Q(ready), mrb_display_ready_p, MRB_ARGS_NONE());
   mrb_define_module_function_id(mrb, module_Display, MRB_SYM(width), mrb_display_width, MRB_ARGS_NONE());
   mrb_define_module_function_id(mrb, module_Display, MRB_SYM(height), mrb_display_height, MRB_ARGS_NONE());
@@ -90,6 +146,14 @@ mrb_picoruby_m5_gem_init(mrb_state *mrb)
   mrb_define_module_function_id(mrb, module_Display, MRB_SYM(set_text_size), mrb_display_set_text_size, MRB_ARGS_REQ(1));
   mrb_define_module_function_id(mrb, module_Display, MRB_SYM(set_cursor), mrb_display_set_cursor, MRB_ARGS_REQ(2));
   mrb_define_module_function_id(mrb, module_Display, MRB_SYM(print), mrb_display_print, MRB_ARGS_REQ(1));
+
+  struct RClass *module_Touch = mrb_define_module_under_id(mrb, module_M5, MRB_SYM(Touch));
+  mrb_define_module_function_id(mrb, module_Touch, MRB_SYM_Q(ready), mrb_touch_ready_p, MRB_ARGS_NONE());
+  mrb_define_module_function_id(mrb, module_Touch, MRB_SYM_Q(pressed), mrb_touch_pressed_p, MRB_ARGS_NONE());
+  mrb_define_module_function_id(mrb, module_Touch, MRB_SYM_Q(was_pressed), mrb_touch_was_pressed_p, MRB_ARGS_NONE());
+  mrb_define_module_function_id(mrb, module_Touch, MRB_SYM_Q(was_released), mrb_touch_was_released_p, MRB_ARGS_NONE());
+  mrb_define_module_function_id(mrb, module_Touch, MRB_SYM(x), mrb_touch_x, MRB_ARGS_NONE());
+  mrb_define_module_function_id(mrb, module_Touch, MRB_SYM(y), mrb_touch_y, MRB_ARGS_NONE());
 }
 
 void
