@@ -13,7 +13,9 @@ extern "C" {
 // M5Unified で CoreS3 を初期化し、LCD に起動画面を描く。R2P2 を起動する前に app_main から呼ぶ
 void m5_board_init(void);
 
-// picoruby-m5 用 Display C API。m5_board_init() 前は no-op / 0 を返す
+// picoruby-m5 用 C API。m5_board_init() 前は no-op / false / 0 を返す
+void m5_board_update(void);
+
 bool m5_board_display_ready(void);
 int m5_board_display_width(void);
 int m5_board_display_height(void);
@@ -22,6 +24,13 @@ void m5_board_display_set_text_color(uint16_t fg, int32_t bg);
 void m5_board_display_set_text_size(uint8_t size);
 void m5_board_display_set_cursor(int16_t x, int16_t y);
 void m5_board_display_print(const char *text);
+
+bool m5_board_touch_ready(void);
+bool m5_board_touch_pressed(void);
+bool m5_board_touch_was_pressed(void);
+bool m5_board_touch_was_released(void);
+int m5_board_touch_x(void);
+int m5_board_touch_y(void);
 
 #ifdef __cplusplus
 }

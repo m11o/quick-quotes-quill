@@ -40,7 +40,8 @@ uint8_t heap_pool[HEAP_SIZE];
 #endif
 
 #ifndef PICORB_TASK_STACK_SIZE
-#define PICORB_TASK_STACK_SIZE (1024 * 8)
+// 8KB overflows when Ruby drives M5.update + Display in a loop (DEV-149)
+#define PICORB_TASK_STACK_SIZE (1024 * 16)
 #endif
 
 #if defined(PICORB_VM_MRUBY)

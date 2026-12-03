@@ -7,10 +7,12 @@
 extern "C" {
 #endif
 
-// m5_board Display C API の宣言ミラー。実装は components/m5_board（C++ / M5Unified）
+// m5_board C API の宣言ミラー。実装は components/m5_board（C++ / M5Unified）
 #ifndef M5_BOARD_DISPLAY_BG_NONE
 #define M5_BOARD_DISPLAY_BG_NONE ((int32_t)-1)
 #endif
+
+void m5_board_update(void);
 
 bool m5_board_display_ready(void);
 int m5_board_display_width(void);
@@ -20,6 +22,13 @@ void m5_board_display_set_text_color(uint16_t fg, int32_t bg);
 void m5_board_display_set_text_size(uint8_t size);
 void m5_board_display_set_cursor(int16_t x, int16_t y);
 void m5_board_display_print(const char *text);
+
+bool m5_board_touch_ready(void);
+bool m5_board_touch_pressed(void);
+bool m5_board_touch_was_pressed(void);
+bool m5_board_touch_was_released(void);
+int m5_board_touch_x(void);
+int m5_board_touch_y(void);
 
 #ifdef __cplusplus
 }
