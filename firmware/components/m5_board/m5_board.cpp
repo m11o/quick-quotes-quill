@@ -67,13 +67,25 @@ static bool read_ft6336_stable(uint8_t out[5])
 
 static void poll_touch(void)
 {
+  // 1 フレーム分のエッジは毎回リセット。無効サンプル時はここで終わり、前回状態を残す。
+  s_touch_was_pressed = false;
+  s_touch_was_released = false;
+
   // TD_STATUS(0x02) + point0(0x03..0x06)。Touch_FT5x06 と同じ配置。
   uint8_t raw[5] = {};
   const bool ok = read_ft6336_stable(raw);
-  // 安定フレームが取れないときは「離した」とみなさず前回の押下状態を維持する。
-  const bool pressed = ok ? (raw[0] & 0x0Fu) != 0 : s_touch_pressed;
 
-  if (ok && pressed) {
+  // AW9523 INT latch を掃除（他周辺向け）
+  uint8_t aw[2];
+  M5.In_I2C.readRegister(kAw9523Addr, 0x00, aw, sizeof(aw), kFt6336Freq);
+
+  // I2C 失敗・フレーム不安定は「離した」ではない。偽の release/press を出さない。
+  if (!ok) {
+    return;
+  }
+
+  const bool pressed = (raw[0] & 0x0Fu) != 0;
+  if (pressed) {
     m5gfx::touch_point_t tp = {};
     // FT6336 は XY を 12bit で持ち、各軸 2 バイトに分割している。
     //   raw[1]: [event:4][X11-8:4]  → & 0x0F で X の上位 4bit だけ残す
@@ -87,10 +99,6 @@ static void poll_touch(void)
     s_touch_x = tp.x;
     s_touch_y = tp.y;
   }
-
-  // AW9523 INT latch を掃除（他周辺向け）
-  uint8_t aw[2];
-  M5.In_I2C.readRegister(kAw9523Addr, 0x00, aw, sizeof(aw), kFt6336Freq);
 
   s_touch_was_pressed = pressed && !s_touch_pressed;
   s_touch_was_released = !pressed && s_touch_pressed;
