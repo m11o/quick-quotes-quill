@@ -1,6 +1,7 @@
 #include "m5_board.h"
 
 #include <M5Unified.h>
+#include <cstring>
 #include <esp_heap_caps.h>
 #include <esp_log.h>
 #include <freertos/FreeRTOS.h>
@@ -15,6 +16,7 @@ static bool s_board_ready = false;
 static constexpr uint8_t kFt6336Addr = 0x38;   // FT6336 の I2C スレーブアドレス
 static constexpr uint32_t kFt6336Freq = 400000; // I2C ビットレート (Hz)。400 kHz Fast-mode
 static constexpr uint8_t kAw9523Addr = 0x58;   // AW9523（GPIO 拡張）の I2C スレーブアドレス
+static constexpr int kFt6336ReadRetry = 5;     // 連続一致を待つ最大読み出し回数（Touch_FT5x06 相当）
 
 static bool s_touch_pressed = false;
 static bool s_touch_was_pressed = false;
@@ -45,14 +47,33 @@ static void init_ft6336(void)
            (int)id_ok, id[0], id[3], id[5]);
 }
 
+// TD_STATUS(0x02) + point0(0x03..0x06) を読み、連続 2 回一致したフレームだけ採用する。
+// I2C 失敗、または kFt6336ReadRetry 回以内に一致しなければ false。
+static bool read_ft6336_stable(uint8_t out[5])
+{
+  uint8_t buf[2][5] = {};
+  for (int i = 0; i < kFt6336ReadRetry; ++i) {
+    uint8_t *cur = buf[i & 1];
+    if (!M5.In_I2C.readRegister(kFt6336Addr, 0x02, cur, 5, kFt6336Freq)) {
+      return false;
+    }
+    if (i > 0 && memcmp(buf[0], buf[1], 5) == 0) {
+      memcpy(out, cur, 5);
+      return true;
+    }
+  }
+  return false;
+}
+
 static void poll_touch(void)
 {
   // TD_STATUS(0x02) + point0(0x03..0x06)。Touch_FT5x06 と同じ配置。
   uint8_t raw[5] = {};
-  const bool ok = M5.In_I2C.readRegister(kFt6336Addr, 0x02, raw, sizeof(raw), kFt6336Freq);
-  const bool pressed = ok && (raw[0] & 0x0Fu) != 0;
+  const bool ok = read_ft6336_stable(raw);
+  // 安定フレームが取れないときは「離した」とみなさず前回の押下状態を維持する。
+  const bool pressed = ok ? (raw[0] & 0x0Fu) != 0 : s_touch_pressed;
 
-  if (pressed) {
+  if (ok && pressed) {
     m5gfx::touch_point_t tp = {};
     // FT6336 は XY を 12bit で持ち、各軸 2 バイトに分割している。
     //   raw[1]: [event:4][X11-8:4]  → & 0x0F で X の上位 4bit だけ残す
