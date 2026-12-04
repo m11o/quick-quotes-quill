@@ -1,4 +1,5 @@
 #include <mruby.h>
+#include <mruby/numeric.h>
 #include <mruby/presym.h>
 
 #include "m5.h"
@@ -131,6 +132,75 @@ mrb_touch_y(mrb_state *mrb, mrb_value self)
   return mrb_int_value(mrb, m5_board_touch_y());
 }
 
+static mrb_value
+mrb_power_ready_p(mrb_state *mrb, mrb_value self)
+{
+  (void)mrb;
+  (void)self;
+  return mrb_bool_value(m5_board_power_ready());
+}
+
+static mrb_value
+mrb_power_battery_present_p(mrb_state *mrb, mrb_value self)
+{
+  (void)mrb;
+  (void)self;
+  return mrb_bool_value(m5_board_power_battery_present());
+}
+
+static mrb_value
+mrb_power_battery_level(mrb_state *mrb, mrb_value self)
+{
+  (void)self;
+  int level = m5_board_power_battery_level();
+  return level < 0 ? mrb_nil_value() : mrb_int_value(mrb, level);
+}
+
+static mrb_value
+mrb_power_battery_voltage(mrb_state *mrb, mrb_value self)
+{
+  (void)self;
+  int mv = m5_board_power_battery_voltage();
+  return mv < 0 ? mrb_nil_value() : mrb_int_value(mrb, mv);
+}
+
+static mrb_value
+mrb_power_charging_p(mrb_state *mrb, mrb_value self)
+{
+  (void)mrb;
+  (void)self;
+  return mrb_bool_value(m5_board_power_charging());
+}
+
+static mrb_value
+mrb_rtc_ready_p(mrb_state *mrb, mrb_value self)
+{
+  (void)mrb;
+  (void)self;
+  return mrb_bool_value(m5_board_rtc_ready());
+}
+
+static mrb_value
+mrb_rtc_unixtime(mrb_state *mrb, mrb_value self)
+{
+  (void)self;
+  int64_t unixtime;
+  if (!m5_board_rtc_get_unixtime(&unixtime)) {
+    return mrb_nil_value();
+  }
+  return mrb_int64_value(mrb, unixtime);
+}
+
+static mrb_value
+mrb_rtc_set_unixtime(mrb_state *mrb, mrb_value self)
+{
+  mrb_value arg;
+  mrb_get_args(mrb, "o", &arg);
+  (void)self;
+  /* word boxing の fixnum は 31bit。現在の unix 秒はすでに範囲外なので mrb_as_int64 で受ける */
+  return mrb_bool_value(m5_board_rtc_set_unixtime(mrb_as_int64(mrb, arg)));
+}
+
 void
 mrb_picoruby_m5_gem_init(mrb_state *mrb)
 {
@@ -154,6 +224,18 @@ mrb_picoruby_m5_gem_init(mrb_state *mrb)
   mrb_define_module_function_id(mrb, module_Touch, MRB_SYM_Q(was_released), mrb_touch_was_released_p, MRB_ARGS_NONE());
   mrb_define_module_function_id(mrb, module_Touch, MRB_SYM(x), mrb_touch_x, MRB_ARGS_NONE());
   mrb_define_module_function_id(mrb, module_Touch, MRB_SYM(y), mrb_touch_y, MRB_ARGS_NONE());
+
+  struct RClass *module_Power = mrb_define_module_under_id(mrb, module_M5, MRB_SYM(Power));
+  mrb_define_module_function_id(mrb, module_Power, MRB_SYM_Q(ready), mrb_power_ready_p, MRB_ARGS_NONE());
+  mrb_define_module_function_id(mrb, module_Power, MRB_SYM_Q(battery_present), mrb_power_battery_present_p, MRB_ARGS_NONE());
+  mrb_define_module_function_id(mrb, module_Power, MRB_SYM(battery_level), mrb_power_battery_level, MRB_ARGS_NONE());
+  mrb_define_module_function_id(mrb, module_Power, MRB_SYM(battery_voltage), mrb_power_battery_voltage, MRB_ARGS_NONE());
+  mrb_define_module_function_id(mrb, module_Power, MRB_SYM_Q(charging), mrb_power_charging_p, MRB_ARGS_NONE());
+
+  struct RClass *module_Rtc = mrb_define_module_under_id(mrb, module_M5, MRB_SYM(Rtc));
+  mrb_define_module_function_id(mrb, module_Rtc, MRB_SYM_Q(ready), mrb_rtc_ready_p, MRB_ARGS_NONE());
+  mrb_define_module_function_id(mrb, module_Rtc, MRB_SYM(unixtime), mrb_rtc_unixtime, MRB_ARGS_NONE());
+  mrb_define_module_function_id(mrb, module_Rtc, MRB_SYM(set_unixtime), mrb_rtc_set_unixtime, MRB_ARGS_REQ(1));
 }
 
 void

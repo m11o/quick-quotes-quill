@@ -2,10 +2,12 @@
 
 #include <M5Unified.h>
 #include <cstring>
+#include <ctime>
 #include <esp_heap_caps.h>
 #include <esp_log.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
+#include <sys/time.h>
 
 static const char *TAG = "m5_board";
 static bool s_board_ready = false;
@@ -110,6 +112,47 @@ static void poll_touch(void)
   }
 }
 
+// 1970-01-01 からの日数（proleptic Gregorian）。TZ に依存しない UTC 変換のため mktime を使わない。
+// Howard Hinnant の days_from_civil。
+static int64_t days_from_civil(int y, int m, int d)
+{
+  y -= m <= 2;
+  const int era = (y >= 0 ? y : y - 399) / 400;
+  const int yoe = y - era * 400;
+  const int doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+  const int doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+  return (int64_t)era * 146097 + doe - 719468;
+}
+
+static bool read_rtc_unixtime(int64_t *out)
+{
+  if (!M5.Rtc.isEnabled()) {
+    return false;
+  }
+  // BM8563 の VL ビット。電源が落ちて時刻が保証されないことを示す。時刻の書き込みでクリアされる
+  if (M5.Rtc.getVoltLow()) {
+    return false;
+  }
+  m5::rtc_datetime_t dt;
+  if (!M5.Rtc.getDateTime(&dt) || !dt.time.isValid()) {
+    return false;
+  }
+  const auto &d = dt.date;
+  if (d.year < 1970 || d.month < 1 || d.month > 12 || d.date < 1 || d.date > 31) {
+    return false;
+  }
+  *out = days_from_civil(d.year, d.month, d.date) * 86400
+       + dt.time.hours * 3600 + dt.time.minutes * 60 + dt.time.seconds;
+  return true;
+}
+
+static void set_system_time(int64_t unixtime)
+{
+  timeval tv = {};
+  tv.tv_sec = (time_t)unixtime;
+  settimeofday(&tv, nullptr);
+}
+
 extern "C" void m5_board_init(void)
 {
   log_memory("before M5.begin");
@@ -126,6 +169,20 @@ extern "C" void m5_board_init(void)
            (int)M5.Touch.isEnabled());
 
   init_ft6336();
+
+  int64_t rtc_unixtime = 0;
+  const bool rtc_valid = read_rtc_unixtime(&rtc_unixtime);
+  if (rtc_valid) {
+    set_system_time(rtc_unixtime);
+  }
+  ESP_LOGI(TAG, "rtc=%d valid=%d unixtime=%lld",
+           (int)M5.Rtc.isEnabled(), (int)rtc_valid, (long long)rtc_unixtime);
+  ESP_LOGI(TAG, "pmic=%d battery=%d level=%d voltage=%dmV charging=%d",
+           (int)M5.Power.getType(),
+           (int)M5.Power.getBatteryPresence(),
+           m5_board_power_battery_level(),
+           m5_board_power_battery_voltage(),
+           (int)m5_board_power_charging());
 
   M5.Display.setTextSize(2);
   M5.Display.setCursor(0, 0);
@@ -232,4 +289,71 @@ extern "C" int m5_board_touch_x(void)
 extern "C" int m5_board_touch_y(void)
 {
   return s_board_ready ? s_touch_y : 0;
+}
+
+extern "C" bool m5_board_power_ready(void)
+{
+  return s_board_ready && M5.Power.getType() != m5::Power_Class::pmic_unknown;
+}
+
+extern "C" bool m5_board_power_battery_present(void)
+{
+  return s_board_ready && M5.Power.getBatteryPresence() == m5::battery_presence_t::present;
+}
+
+extern "C" int m5_board_power_battery_level(void)
+{
+  if (!m5_board_power_battery_present()) {
+    return -1;
+  }
+  uint8_t level;
+  if (!M5.Power.Axp2101.readRegister(0xA4, &level, 1) || level > 100) {
+    return -1;
+  }
+  return (int)level;
+}
+
+extern "C" int m5_board_power_battery_voltage(void)
+{
+  if (!m5_board_power_battery_present()) {
+    return -1;
+  }
+  const int16_t mv = M5.Power.getBatteryVoltage();
+  return mv <= 0 ? -1 : (int)mv;
+}
+
+extern "C" bool m5_board_power_charging(void)
+{
+  return s_board_ready && M5.Power.isCharging();
+}
+
+extern "C" bool m5_board_rtc_ready(void)
+{
+  return s_board_ready && M5.Rtc.isEnabled();
+}
+
+extern "C" bool m5_board_rtc_get_unixtime(int64_t *out)
+{
+  if (!s_board_ready || out == nullptr) {
+    return false;
+  }
+  return read_rtc_unixtime(out);
+}
+
+extern "C" bool m5_board_rtc_set_unixtime(int64_t unixtime)
+{
+  if (!s_board_ready || !M5.Rtc.isEnabled() || unixtime < 0) {
+    return false;
+  }
+  const time_t t = (time_t)unixtime;
+  tm utc = {};
+  if (gmtime_r(&t, &utc) == nullptr) {
+    return false;
+  }
+  // 年の範囲外（BM8563 は 2099 年まで）や I2C 失敗は M5Unified 側で false
+  if (!M5.Rtc.setDateTime(&utc)) {
+    return false;
+  }
+  set_system_time(unixtime);
+  return true;
 }
