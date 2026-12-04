@@ -306,8 +306,11 @@ extern "C" int m5_board_power_battery_level(void)
   if (!m5_board_power_battery_present()) {
     return -1;
   }
-  const int32_t level = M5.Power.getBatteryLevel();
-  return (level < 0 || level > 100) ? -1 : (int)level;
+  uint8_t level;
+  if (!M5.Power.Axp2101.readRegister(0xA4, &level, 1) || level > 100) {
+    return -1;
+  }
+  return (int)level;
 }
 
 extern "C" int m5_board_power_battery_voltage(void)
