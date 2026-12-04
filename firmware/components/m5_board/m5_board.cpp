@@ -112,16 +112,64 @@ static void poll_touch(void)
   }
 }
 
-// 1970-01-01 からの日数（proleptic Gregorian）。TZ に依存しない UTC 変換のため mktime を使わない。
-// Howard Hinnant の days_from_civil。
-static int64_t days_from_civil(int y, int m, int d)
+static constexpr int kDaysInCommonYear = 365;
+static constexpr int kLeapYearInterval = 4;
+static constexpr int kCenturyYearInterval = 100;
+static constexpr int kYearsPerGregorianEra = 400;
+static constexpr int kLeapYearRestoredAtEraBoundary = 1;
+// 例: 400 年周期では 4 年ごとの候補が 100 回。100/200/300/400 年を除き、400 年目を戻すので 100 - 4 + 1 = 97 回。
+static constexpr int kLeapDaysPerGregorianEra =
+    kYearsPerGregorianEra / kLeapYearInterval
+    - kYearsPerGregorianEra / kCenturyYearInterval + kLeapYearRestoredAtEraBoundary;
+// 400 * 365 + 97 = 146097 日。
+static constexpr int kDaysPerGregorianEra =
+    kYearsPerGregorianEra * kDaysInCommonYear + kLeapDaysPerGregorianEra;
+
+static constexpr int kMonthsInYear = 12;
+static constexpr int kMonthsBeforeMarch = 2;
+static constexpr int kMarchMonthNumber = kMonthsBeforeMarch + 1;
+static constexpr int kMonthsInMarchToJulyBlock = 5;
+static constexpr int kDaysInMarchToJulyBlock = 153; // 3 月から 7 月までの日数: 31 + 30 + 31 + 30 + 31
+// 整数除算の補正値。3 月基準の月開始オフセット（4 月=31 日、7 月=122 日）を得る。
+static constexpr int kMonthStartOffsetBias = 2;
+static constexpr int kFirstDayOfMonthNumber = 1;
+// 0000-03-01 から Unix epoch（1970-01-01）までの日数。
+static constexpr int64_t kDaysFromCivilEpochToUnixEpoch = 719468;
+
+// proleptic Gregorian の日付を、TZ や mktime に依存せず 1970-01-01 からの日数に変換する。
+
+// 計算例（UTC 2026-12-04 13:44:27 = JST 22:44:27）:
+// era=2026/400=5, year_of_era=2026-5*400=26
+// 12月は3月基準で month=12-3=9、days_before_month=(153*9+2)/5=275
+// day_of_year=275+4-1=278, leap_days_before_year=26/4-26/100=6
+// day_of_era=26*365+6+278=9774
+// 経過日数=5*146097+9774-719468=20791（日）
+// この関数は日数を返し、呼び出し側が時刻を加算する:
+// 20791*86400+13*3600+44*60+27=1796391867（Unix秒）
+static int64_t days_from_civil(int year, int month, int day)
 {
-  y -= m <= 2;
-  const int era = (y >= 0 ? y : y - 399) / 400;
-  const int yoe = y - era * 400;
-  const int doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
-  const int doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-  return (int64_t)era * 146097 + doe - 719468;
+  const bool january_or_february = month <= kMonthsBeforeMarch;
+  if (january_or_february) {
+    --year;
+  }
+
+  // この関数は1970年より前の日付を除外した後にだけ呼ばれる。
+  const int era = year / kYearsPerGregorianEra;
+  const int year_of_era = year - era * kYearsPerGregorianEra;
+  const int march_based_month = january_or_february
+      ? month + kMonthsInYear - kMarchMonthNumber
+      : month - kMarchMonthNumber;
+  const int days_before_month =
+      (kDaysInMarchToJulyBlock * march_based_month + kMonthStartOffsetBias)
+      / kMonthsInMarchToJulyBlock;
+  const int day_of_year = days_before_month + day - kFirstDayOfMonthNumber;
+  const int leap_days_before_year =
+      year_of_era / kLeapYearInterval - year_of_era / kCenturyYearInterval;
+  const int day_of_era =
+      year_of_era * kDaysInCommonYear + leap_days_before_year + day_of_year;
+
+  return static_cast<int64_t>(era) * kDaysPerGregorianEra
+       + day_of_era - kDaysFromCivilEpochToUnixEpoch;
 }
 
 static bool read_rtc_unixtime(int64_t *out)
