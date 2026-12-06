@@ -2,6 +2,8 @@
 #include <mruby/numeric.h>
 #include <mruby/presym.h>
 
+#include <stdint.h>
+
 #include "m5.h"
 
 static mrb_value
@@ -173,6 +175,26 @@ mrb_power_charging_p(mrb_state *mrb, mrb_value self)
 }
 
 static mrb_value
+mrb_speaker_tone(mrb_state *mrb, mrb_value self)
+{
+  mrb_value frequency_hz, duration_ms;
+  mrb_get_args(mrb, "oo", &frequency_hz, &duration_ms);
+  (void)self;
+  if ((!mrb_integer_p(frequency_hz) && !mrb_bigint_p(frequency_hz))
+      || (!mrb_integer_p(duration_ms) && !mrb_bigint_p(duration_ms))) {
+    mrb_raise(mrb, E_TYPE_ERROR, "frequency and duration must be integers");
+  }
+  const mrb_value zero = mrb_int_value(mrb, 0);
+  const mrb_value max = mrb_int_value(mrb, INT32_MAX);
+  if (mrb_cmp(mrb, frequency_hz, zero) <= 0 || mrb_cmp(mrb, frequency_hz, max) > 0
+      || mrb_cmp(mrb, duration_ms, zero) <= 0 || mrb_cmp(mrb, duration_ms, max) > 0) {
+    return mrb_false_value();
+  }
+  return mrb_bool_value(m5_board_speaker_tone(mrb_as_int(mrb, frequency_hz),
+                                              mrb_as_int(mrb, duration_ms)));
+}
+
+static mrb_value
 mrb_rtc_ready_p(mrb_state *mrb, mrb_value self)
 {
   (void)mrb;
@@ -231,6 +253,9 @@ mrb_picoruby_m5_gem_init(mrb_state *mrb)
   mrb_define_module_function_id(mrb, module_Power, MRB_SYM(battery_level), mrb_power_battery_level, MRB_ARGS_NONE());
   mrb_define_module_function_id(mrb, module_Power, MRB_SYM(battery_voltage), mrb_power_battery_voltage, MRB_ARGS_NONE());
   mrb_define_module_function_id(mrb, module_Power, MRB_SYM_Q(charging), mrb_power_charging_p, MRB_ARGS_NONE());
+
+  struct RClass *module_Speaker = mrb_define_module_under_id(mrb, module_M5, MRB_SYM(Speaker));
+  mrb_define_module_function_id(mrb, module_Speaker, MRB_SYM(tone), mrb_speaker_tone, MRB_ARGS_REQ(2));
 
   struct RClass *module_Rtc = mrb_define_module_under_id(mrb, module_M5, MRB_SYM(Rtc));
   mrb_define_module_function_id(mrb, module_Rtc, MRB_SYM_Q(ready), mrb_rtc_ready_p, MRB_ARGS_NONE());

@@ -1,6 +1,6 @@
 # picoruby-m5
 
-M5Stack CoreS3 peripherals via M5Unified for PicoRuby. Display (LCD text), Touch, Power (battery) and Rtc.
+M5Stack CoreS3 peripherals via M5Unified for PicoRuby. Display (LCD text), Touch, Power (battery), Speaker and Rtc.
 
 - mruby VM only (`rake picoruby:build`)
 - C++ / M5Unified stays in `components/m5_board/`; this gem is the Ruby binding over that C API
@@ -59,6 +59,25 @@ M5::Power.battery_level     # 0..100 (%) or nil
 M5::Power.battery_voltage   # mV or nil
 M5::Power.charging?         # true only while charging
 ```
+
+## Speaker
+
+Queue a beep using integer frequency in Hz and duration in milliseconds. Frequency must
+be 1..524287, duration 1..2147483647, and their product must represent at least one
+wave cycle and fit M5Unified's finite cycle count. These are numeric safety limits,
+not a guarantee that every frequency is audible. Returns `true` when M5Unified accepts
+playback; invalid values, an uninitialized board, or a rejected playback request return
+`false`. Non-integer arguments raise `TypeError`.
+
+```ruby
+require "m5"
+
+M5::Speaker.tone(1000, 200) # 1 kHz for 200 ms
+```
+
+The speaker and microphone share I2S, so this API does not coordinate playback with recording.
+For on-device input checks, transfer `firmware/test/m5_speaker_test.rb` and run it
+from the device shell.
 
 ## Rtc
 

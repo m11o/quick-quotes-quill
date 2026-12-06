@@ -39,6 +39,9 @@ int m5_board_power_battery_level(void);
 int m5_board_power_battery_voltage(void);
 bool m5_board_power_charging(void);
 
+// 正の周波数 (Hz) と有限の長さ (ms) でビープをキューする。無効値・未初期化時は false
+bool m5_board_speaker_tone(int64_t frequency_hz, int64_t duration_ms);
+
 // RTC は UTC で保持する。時刻は unix 秒でやり取りする
 bool m5_board_rtc_ready(void);
 // I2C 失敗、または電圧低下フラグ（時刻不定）のとき false
