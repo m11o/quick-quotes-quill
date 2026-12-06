@@ -21,4 +21,20 @@ module M5
     def self.x: () -> Integer
     def self.y: () -> Integer
   end
+
+  module Power
+    def self.ready?: () -> bool
+    def self.battery_present?: () -> bool
+    def self.battery_level: () -> Integer?
+    def self.battery_voltage: () -> Integer?
+    def self.charging?: () -> bool
+  end
+
+  module Rtc
+    def self.ready?: () -> bool
+    def self.unixtime: () -> Integer?
+    def self.set_unixtime: (Integer unixtime) -> bool
+    def self.now: () -> Time?
+    def self.set: (Time | Integer time) -> bool
+  end
 end

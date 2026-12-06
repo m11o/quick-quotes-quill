@@ -2,10 +2,12 @@
 
 #include <M5Unified.h>
 #include <cstring>
+#include <ctime>
 #include <esp_heap_caps.h>
 #include <esp_log.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
+#include <sys/time.h>
 
 static const char *TAG = "m5_board";
 static bool s_board_ready = false;
@@ -110,6 +112,95 @@ static void poll_touch(void)
   }
 }
 
+static constexpr int kDaysInCommonYear = 365;
+static constexpr int kLeapYearInterval = 4;
+static constexpr int kCenturyYearInterval = 100;
+static constexpr int kYearsPerGregorianEra = 400;
+static constexpr int kLeapYearRestoredAtEraBoundary = 1;
+// 例: 400 年周期では 4 年ごとの候補が 100 回。100/200/300/400 年を除き、400 年目を戻すので 100 - 4 + 1 = 97 回。
+static constexpr int kLeapDaysPerGregorianEra =
+    kYearsPerGregorianEra / kLeapYearInterval
+    - kYearsPerGregorianEra / kCenturyYearInterval + kLeapYearRestoredAtEraBoundary;
+// 400 * 365 + 97 = 146097 日。
+static constexpr int kDaysPerGregorianEra =
+    kYearsPerGregorianEra * kDaysInCommonYear + kLeapDaysPerGregorianEra;
+
+static constexpr int kMonthsInYear = 12;
+static constexpr int kMonthsBeforeMarch = 2;
+static constexpr int kMarchMonthNumber = kMonthsBeforeMarch + 1;
+static constexpr int kMonthsInMarchToJulyBlock = 5;
+static constexpr int kDaysInMarchToJulyBlock = 153; // 3 月から 7 月までの日数: 31 + 30 + 31 + 30 + 31
+// 整数除算の補正値。3 月基準の月開始オフセット（4 月=31 日、7 月=122 日）を得る。
+static constexpr int kMonthStartOffsetBias = 2;
+static constexpr int kFirstDayOfMonthNumber = 1;
+// 0000-03-01 から Unix epoch（1970-01-01）までの日数。
+static constexpr int64_t kDaysFromCivilEpochToUnixEpoch = 719468;
+
+// proleptic Gregorian の日付を、TZ や mktime に依存せず 1970-01-01 からの日数に変換する。
+
+// 計算例（UTC 2026-12-04 13:44:27 = JST 22:44:27）:
+// era=2026/400=5, year_of_era=2026-5*400=26
+// 12月は3月基準で month=12-3=9、days_before_month=(153*9+2)/5=275
+// day_of_year=275+4-1=278, leap_days_before_year=26/4-26/100=6
+// day_of_era=26*365+6+278=9774
+// 経過日数=5*146097+9774-719468=20791（日）
+// この関数は日数を返し、呼び出し側が時刻を加算する:
+// 20791*86400+13*3600+44*60+27=1796391867（Unix秒）
+static int64_t days_from_civil(int year, int month, int day)
+{
+  const bool january_or_february = month <= kMonthsBeforeMarch;
+  if (january_or_february) {
+    --year;
+  }
+
+  // この関数は1970年より前の日付を除外した後にだけ呼ばれる。
+  const int era = year / kYearsPerGregorianEra;
+  const int year_of_era = year - era * kYearsPerGregorianEra;
+  const int march_based_month = january_or_february
+      ? month + kMonthsInYear - kMarchMonthNumber
+      : month - kMarchMonthNumber;
+  const int days_before_month =
+      (kDaysInMarchToJulyBlock * march_based_month + kMonthStartOffsetBias)
+      / kMonthsInMarchToJulyBlock;
+  const int day_of_year = days_before_month + day - kFirstDayOfMonthNumber;
+  const int leap_days_before_year =
+      year_of_era / kLeapYearInterval - year_of_era / kCenturyYearInterval;
+  const int day_of_era =
+      year_of_era * kDaysInCommonYear + leap_days_before_year + day_of_year;
+
+  return static_cast<int64_t>(era) * kDaysPerGregorianEra
+       + day_of_era - kDaysFromCivilEpochToUnixEpoch;
+}
+
+static bool read_rtc_unixtime(int64_t *out)
+{
+  if (!M5.Rtc.isEnabled()) {
+    return false;
+  }
+  // BM8563 の VL ビット。電源が落ちて時刻が保証されないことを示す。時刻の書き込みでクリアされる
+  if (M5.Rtc.getVoltLow()) {
+    return false;
+  }
+  m5::rtc_datetime_t dt;
+  if (!M5.Rtc.getDateTime(&dt) || !dt.time.isValid()) {
+    return false;
+  }
+  const auto &d = dt.date;
+  if (d.year < 1970 || d.month < 1 || d.month > 12 || d.date < 1 || d.date > 31) {
+    return false;
+  }
+  *out = days_from_civil(d.year, d.month, d.date) * 86400
+       + dt.time.hours * 3600 + dt.time.minutes * 60 + dt.time.seconds;
+  return true;
+}
+
+static void set_system_time(int64_t unixtime)
+{
+  timeval tv = {};
+  tv.tv_sec = (time_t)unixtime;
+  settimeofday(&tv, nullptr);
+}
+
 extern "C" void m5_board_init(void)
 {
   log_memory("before M5.begin");
@@ -126,6 +217,20 @@ extern "C" void m5_board_init(void)
            (int)M5.Touch.isEnabled());
 
   init_ft6336();
+
+  int64_t rtc_unixtime = 0;
+  const bool rtc_valid = read_rtc_unixtime(&rtc_unixtime);
+  if (rtc_valid) {
+    set_system_time(rtc_unixtime);
+  }
+  ESP_LOGI(TAG, "rtc=%d valid=%d unixtime=%lld",
+           (int)M5.Rtc.isEnabled(), (int)rtc_valid, (long long)rtc_unixtime);
+  ESP_LOGI(TAG, "pmic=%d battery=%d level=%d voltage=%dmV charging=%d",
+           (int)M5.Power.getType(),
+           (int)M5.Power.getBatteryPresence(),
+           m5_board_power_battery_level(),
+           m5_board_power_battery_voltage(),
+           (int)m5_board_power_charging());
 
   M5.Display.setTextSize(2);
   M5.Display.setCursor(0, 0);
@@ -232,4 +337,71 @@ extern "C" int m5_board_touch_x(void)
 extern "C" int m5_board_touch_y(void)
 {
   return s_board_ready ? s_touch_y : 0;
+}
+
+extern "C" bool m5_board_power_ready(void)
+{
+  return s_board_ready && M5.Power.getType() != m5::Power_Class::pmic_unknown;
+}
+
+extern "C" bool m5_board_power_battery_present(void)
+{
+  return s_board_ready && M5.Power.getBatteryPresence() == m5::battery_presence_t::present;
+}
+
+extern "C" int m5_board_power_battery_level(void)
+{
+  if (!m5_board_power_battery_present()) {
+    return -1;
+  }
+  uint8_t level;
+  if (!M5.Power.Axp2101.readRegister(0xA4, &level, 1) || level > 100) {
+    return -1;
+  }
+  return (int)level;
+}
+
+extern "C" int m5_board_power_battery_voltage(void)
+{
+  if (!m5_board_power_battery_present()) {
+    return -1;
+  }
+  const int16_t mv = M5.Power.getBatteryVoltage();
+  return mv <= 0 ? -1 : (int)mv;
+}
+
+extern "C" bool m5_board_power_charging(void)
+{
+  return s_board_ready && M5.Power.isCharging();
+}
+
+extern "C" bool m5_board_rtc_ready(void)
+{
+  return s_board_ready && M5.Rtc.isEnabled();
+}
+
+extern "C" bool m5_board_rtc_get_unixtime(int64_t *out)
+{
+  if (!s_board_ready || out == nullptr) {
+    return false;
+  }
+  return read_rtc_unixtime(out);
+}
+
+extern "C" bool m5_board_rtc_set_unixtime(int64_t unixtime)
+{
+  if (!s_board_ready || !M5.Rtc.isEnabled() || unixtime < 0) {
+    return false;
+  }
+  const time_t t = (time_t)unixtime;
+  tm utc = {};
+  if (gmtime_r(&t, &utc) == nullptr) {
+    return false;
+  }
+  // 年の範囲外（BM8563 は 2099 年まで）や I2C 失敗は M5Unified 側で false
+  if (!M5.Rtc.setDateTime(&utc)) {
+    return false;
+  }
+  set_system_time(unixtime);
+  return true;
 }

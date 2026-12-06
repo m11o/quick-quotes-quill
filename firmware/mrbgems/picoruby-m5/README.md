@@ -1,6 +1,6 @@
 # picoruby-m5
 
-M5Stack CoreS3 peripherals via M5Unified for PicoRuby. Display (LCD text) and Touch.
+M5Stack CoreS3 peripherals via M5Unified for PicoRuby. Display (LCD text), Touch, Power (battery) and Rtc.
 
 - mruby VM only (`rake picoruby:build`)
 - C++ / M5Unified stays in `components/m5_board/`; this gem is the Ruby binding over that C API
@@ -44,3 +44,38 @@ loop do
   sleep 0.05
 end
 ```
+
+## Power
+
+Each getter reads the PMIC (AXP2101) over I2C; `M5.update` is not needed.
+`battery_level` / `battery_voltage` return `nil` when no battery is attached or the read fails.
+
+```ruby
+require "m5"
+
+M5::Power.ready?            # PMIC detected
+M5::Power.battery_present?
+M5::Power.battery_level     # 0..100 (%) or nil
+M5::Power.battery_voltage   # mV or nil
+M5::Power.charging?         # true only while charging
+```
+
+## Rtc
+
+The RTC (BM8563) keeps **UTC**. At boot, `m5_board_init` sets the system clock from the RTC,
+so `Time.now` follows it. Set `ENV['TZ']` to display local time.
+`now` returns `nil` when the RTC cannot be read or has lost its time (voltage-low flag).
+`set` writes both the RTC and the system clock.
+
+```ruby
+require "m5"
+
+ENV['TZ'] = "JST-9"
+M5::Rtc.ready?
+M5::Rtc.now                 # Time or nil
+M5::Rtc.set(Time.local(2026, 12, 4, 12, 0, 0))  # => true / false
+M5::Rtc.set(1796353200)     # UTC unix seconds also work (same instant)
+M5::Rtc.unixtime            # UTC unix seconds or nil
+```
+
+To set the clock for the first time, run `irb` in the shell and call `M5::Rtc.set` as above.
