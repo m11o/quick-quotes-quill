@@ -375,6 +375,32 @@ extern "C" bool m5_board_power_charging(void)
   return s_board_ready && M5.Power.isCharging();
 }
 
+extern "C" bool m5_board_speaker_tone(int64_t frequency_hz, int64_t duration_ms)
+{
+  // Match M5Unified 0.3.1's default tone waveform and sample-rate scaling.
+  constexpr int64_t tone_waveform_samples = 16;
+  constexpr int64_t sample_rate_scale = 256;
+  constexpr int64_t max_frequency_hz = INT32_MAX / (tone_waveform_samples * sample_rate_scale);
+  if (!s_board_ready
+      || frequency_hz <= 0
+      || frequency_hz > max_frequency_hz
+      || duration_ms <= 0
+      || duration_ms > INT32_MAX) {
+    return false;
+  }
+
+  const uint64_t tone_cycles_numerator =
+      static_cast<uint64_t>(frequency_hz) * static_cast<uint64_t>(duration_ms);
+  // M5Unified treats zero cycles as infinite and converts the float count to uint32_t.
+  const float tone_cycles = static_cast<float>(duration_ms) * static_cast<float>(frequency_hz) / 1000.0f;
+  if (tone_cycles_numerator < 1000 || tone_cycles >= 4294967296.0f) {
+    return false;
+  }
+
+  return M5.Speaker.tone(static_cast<float>(frequency_hz),
+                         static_cast<uint32_t>(duration_ms));
+}
+
 extern "C" bool m5_board_rtc_ready(void)
 {
   return s_board_ready && M5.Rtc.isEnabled();

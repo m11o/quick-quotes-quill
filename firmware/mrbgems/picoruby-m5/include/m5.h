@@ -36,6 +36,8 @@ int m5_board_power_battery_level(void);
 int m5_board_power_battery_voltage(void);
 bool m5_board_power_charging(void);
 
+bool m5_board_speaker_tone(int64_t frequency_hz, int64_t duration_ms);
+
 bool m5_board_rtc_ready(void);
 bool m5_board_rtc_get_unixtime(int64_t *out);
 bool m5_board_rtc_set_unixtime(int64_t unixtime);
